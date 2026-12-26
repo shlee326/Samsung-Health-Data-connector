@@ -2,6 +2,7 @@ package com.shbridge.app
 
 import android.app.Application
 import android.content.Context
+import com.shbridge.app.auto.AutoSyncScheduler
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.time.LocalDateTime
@@ -28,6 +29,7 @@ class BridgeApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        runCatching { AutoSyncScheduler.ensureScheduled(this) }
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {

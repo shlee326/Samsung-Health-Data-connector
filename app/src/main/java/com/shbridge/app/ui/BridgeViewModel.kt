@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.samsung.android.sdk.health.data.error.HealthDataException
 import com.samsung.android.sdk.health.data.error.ResolvablePlatformException
 import com.shbridge.app.BridgeApplication
+import com.shbridge.app.auto.SyncStatusStore
 import com.shbridge.app.healthconnect.HealthConnectAvailability
 import com.shbridge.app.healthconnect.HealthConnectWriter
 import com.shbridge.app.model.*
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -38,13 +40,15 @@ data class BridgeUiState(
     val hcSkinTempSupported: Boolean = false,
     val hcGrantedCount: Int = 0,
     val hcRequiredCount: Int = 0,
-    val selectedCategories: Set<MetricCategory> = MetricCategory.allSet,
+    val selectedCategories: Set<MetricCategory> = MetricCategory.visibleSet,
     val selectedRange: SyncRangePreset = SyncRangePreset.LAST_7_DAYS,
     val results: Map<MetricCategory, MetricSyncResult> = emptyMap(),
     val isSyncing: Boolean = false,
     val isAuditingSteps: Boolean = false,
     val logs: List<SyncLogEntry> = emptyList(),
-    val lastCrashTrace: String? = null
+    val lastCrashTrace: String? = null,
+    val lastSuccessText: String = "아직 없음",
+    val lastAutoText: String = "아직 실행 전"
 )
 
 class BridgeViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,6 +58,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
     private val syncManager = BridgeSyncManager(samsungReader, hcWriter)
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm:ss")
     private var refreshJob: Job? = null
+    private var lastOpenSyncAttempt: Instant = Instant.EPOCH
 
     private val _uiState = MutableStateFlow(BridgeUiState())
     val uiState: StateFlow<BridgeUiState> = _uiState.asStateFlow()
@@ -113,7 +118,9 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                 val hcRequired = hcWriter.writePermissionsFor(selected)
                 hcRequiredCount = hcRequired.size
                 samsungHcConflictCount = samsungReader
-                    .getSamsungHealthGrantedHcWritePermissions(hcRequired)
+                    .getSamsungHealthGrantedHcWritePermissions(
+                        setOf(HealthPermission.getWritePermission(StepsRecord::class))
+                    )
                     .size
                 val hcGranted = withContext(Dispatchers.IO) {
                     try {
@@ -137,10 +144,28 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                     hcAvailability = hcAvail,
                     hcSkinTempSupported = hcSkinTempSupported,
                     hcGrantedCount = hcGrantedCount,
-                    hcRequiredCount = hcRequiredCount
+                    hcRequiredCount = hcRequiredCount,
+                    lastSuccessText = SyncStatusStore.successText(getApplication()),
+                    lastAutoText = SyncStatusStore.autoText(getApplication())
                 )
             }
+            syncOnOpenIfStale()
         }
+    }
+
+    /** Opening the app also syncs, in case the system held back the background job. */
+    private fun syncOnOpenIfStale() {
+        val state = _uiState.value
+        val ready = !state.isSyncing && state.selectedCategories.isNotEmpty() &&
+            state.samsungRequiredCount > 0 && state.samsungGrantedCount == state.samsungRequiredCount &&
+            state.hcRequiredCount > 0 && state.hcGrantedCount == state.hcRequiredCount
+        if (!ready) return
+        val limit = Instant.now().minusSeconds(OPEN_SYNC_INTERVAL_SECONDS)
+        val lastSuccess = SyncStatusStore.lastSuccess(getApplication())
+        if (lastSuccess != null && lastSuccess.isAfter(limit)) return
+        if (lastOpenSyncAttempt.isAfter(limit)) return
+        lastOpenSyncAttempt = Instant.now()
+        startManualSync()
     }
 
     fun requestSamsungPermissions(activity: Activity) {
@@ -281,7 +306,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
             val shTotal = shBuckets.sumOf { it.count }
             appendLog(
                 LogLevel.INFO,
-                "[걸음 비교] 삼성 헬스 오늘 걸음 수: ${shTotal}보 (1분 구간 ${shBuckets.size}개)"
+                "[걸음 비교] 삼성 헬스 오늘 걸음 수: ${shTotal}보 (10분 구간 ${shBuckets.size}개)"
             )
             appendLog(
                 if (report.aggregatedTotal == shTotal) LogLevel.SUCCESS else LogLevel.WARN,
@@ -341,11 +366,6 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         refreshStatus()
     }
 
-    fun selectPreset(categories: Set<MetricCategory>) {
-        _uiState.update { it.copy(selectedCategories = categories) }
-        refreshStatus()
-    }
-
     fun selectRange(preset: SyncRangePreset) {
         _uiState.update { it.copy(selectedRange = preset) }
     }
@@ -372,7 +392,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         if (snapshot.samsungHcConflictCount > 0) {
             appendLog(
                 LogLevel.WARN,
-                "삼성 헬스의 Health Connect 쓰기 권한 ${snapshot.samsungHcConflictCount}개가 겹쳐서 켜져 있습니다. 걸음 수나 칼로리가 부풀 수 있으니 HC 설정에서 삼성 헬스의 겹치는 쓰기 권한을 끄는 것이 좋습니다."
+                "삼성 헬스의 걸음 수 쓰기 권한이 켜져 있어 걸음이 중복될 수 있습니다. HC 설정에서 삼성 헬스의 걸음 수 쓰기만 끄세요."
             )
         }
 
@@ -386,6 +406,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
 
+            val startedAt = Instant.now()
             try {
                 syncManager.syncSelected(
                     selectedCategories = snapshot.selectedCategories,
@@ -399,6 +420,10 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                         appendLog(level, msg)
                     }
                 )
+                val allSucceeded = MetricCategory.visibleSet.all {
+                    _uiState.value.results[it]?.status == MetricSyncStatus.SUCCESS
+                }
+                if (allSucceeded) SyncStatusStore.markSuccess(getApplication(), startedAt)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
@@ -432,5 +457,9 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             state.copy(logs = (state.logs + entry).takeLast(300))
         }
+    }
+
+    private companion object {
+        const val OPEN_SYNC_INTERVAL_SECONDS = 600L
     }
 }

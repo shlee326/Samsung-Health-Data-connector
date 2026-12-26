@@ -66,7 +66,6 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onToggleCategory = { viewModel.toggleCategory(it) },
-                    onSelectPreset = { viewModel.selectPreset(it) },
                     onSelectRange = { viewModel.selectRange(it) },
                     onStartSync = { viewModel.startManualSync() },
                     onClearLogs = { viewModel.clearLogs() },

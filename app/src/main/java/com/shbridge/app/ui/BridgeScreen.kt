@@ -39,7 +39,6 @@ fun BridgeScreen(
     onOpenHcSettings: () -> Unit,
     onAuditTodaySteps: () -> Unit,
     onToggleCategory: (MetricCategory) -> Unit,
-    onSelectPreset: (Set<MetricCategory>) -> Unit,
     onSelectRange: (SyncRangePreset) -> Unit,
     onStartSync: () -> Unit,
     onClearLogs: () -> Unit,
@@ -137,6 +136,30 @@ fun BridgeScreen(
                 )
             }
 
+            // Auto sync status
+            item {
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "자동 동기화 (약 30분마다)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "마지막 성공: ${state.lastSuccessText}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "마지막 자동 실행: ${state.lastAutoText}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
             // 2. Time Range Selector Card
             item {
                 TimeRangeCard(
@@ -146,20 +169,17 @@ fun BridgeScreen(
                 )
             }
 
-            // 3. Metric Selection Header + Preset Buttons
+            // 3. Metric Selection Header
             item {
-                MetricPresetHeader(
-                    selectedCount = state.selectedCategories.size,
-                    totalCount = MetricCategory.entries.size,
-                    enabled = !state.isSyncing,
-                    onSelectAll = { onSelectPreset(MetricCategory.allSet) },
-                    onSelectGapFill = { onSelectPreset(MetricCategory.gapFillSet) },
-                    onClearAll = { onSelectPreset(emptySet()) }
+                Text(
+                    text = "3. 동기화할 항목",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             // 4. Metric Category Checklist
-            items(MetricCategory.entries, key = { it.name }) { category ->
+            items(MetricCategory.visibleSet.toList(), key = { it.name }) { category ->
                 MetricRowCard(
                     category = category,
                     checked = category in state.selectedCategories,
@@ -300,8 +320,7 @@ private fun PermissionsStatusCard(
             // Health Connect status
             val hcStatusText = when (state.hcAvailability) {
                 HealthConnectAvailability.AVAILABLE -> {
-                    val skinNote = if (state.hcSkinTempSupported) "피부 온도 지원" else "피부 온도 미지원"
-                    "쓰기 ${state.hcGrantedCount}/${state.hcRequiredCount}개 허용됨 · $skinNote"
+                    "쓰기 ${state.hcGrantedCount}/${state.hcRequiredCount}개 허용됨"
                 }
                 HealthConnectAvailability.UPDATE_REQUIRED -> "Health Connect 업데이트 필요"
                 HealthConnectAvailability.UNAVAILABLE -> "이 기기는 Health Connect를 지원하지 않음"
@@ -368,7 +387,7 @@ private fun PermissionsStatusCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "⚠️ 삼성 헬스의 HC 쓰기 권한 ${state.samsungHcConflictCount}개가 겹쳐서 켜져 있습니다. HC와 Muse에서 걸음 수나 칼로리가 부풀 수 있습니다. 'HC 설정'에서 삼성 헬스의 겹치는 쓰기 권한을 끄고 이전 기록을 정리하세요.",
+                        text = "⚠️ 삼성 헬스의 걸음 수 쓰기 권한이 켜져 있어 걸음이 중복될 수 있습니다. 'HC 설정'에서 삼성 헬스의 걸음 수 쓰기만 끄세요.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF92400E),
                         modifier = Modifier.padding(10.dp)
@@ -415,52 +434,6 @@ private fun TimeRangeCard(
 }
 
 @Composable
-private fun MetricPresetHeader(
-    selectedCount: Int,
-    totalCount: Int,
-    enabled: Boolean,
-    onSelectAll: () -> Unit,
-    onSelectGapFill: () -> Unit,
-    onClearAll: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "3. 동기화할 항목 선택 ($selectedCount/$totalCount)",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AssistChip(
-                onClick = onSelectAll,
-                enabled = enabled,
-                label = { Text("전체 선택") }
-            )
-            AssistChip(
-                onClick = onSelectGapFill,
-                enabled = enabled,
-                label = { Text("누락 항목만") }
-            )
-            AssistChip(
-                onClick = onClearAll,
-                enabled = enabled,
-                label = { Text("모두 해제") }
-            )
-        }
-    }
-}
-
-@Composable
 private fun MetricRowCard(
     category: MetricCategory,
     checked: Boolean,
@@ -495,22 +468,6 @@ private fun MetricRowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (category.nativeSyncOftenMissing) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = "자주 누락",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
                 }
                 Text(
                     text = category.subtitle,
@@ -591,14 +548,14 @@ private fun UsageTipsCard() {
             Spacer(Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "중복 방지 및 항목 안내",
+                    text = "안내",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "• 중복 방지: 이 앱이 쓰는 모든 기록에는 고정 ID(clientRecordId)가 있어 여러 번 동기화해도 중복되지 않습니다.\n" +
-                        "• 삼성 헬스와 중복 방지: '전체 선택'을 쓰면 Health Connect 설정에서 삼성 헬스의 쓰기 권한을 끄세요. 삼성 헬스 자체 동기화를 유지하려면 '누락 항목만'을 쓰세요.\n" +
-                        "• 삼성이 제공하지 않는 항목: HRV와 호흡수는 Samsung Health Data SDK에서 제공되지 않습니다. 안정 시 심박수는 수면 중 심박 하위 10% 지점으로 추정합니다.",
+                    text = "• 약 30분마다 자동으로 동기화합니다. 휴대폰 상태에 따라 늦어질 수 있고, 앱을 열면 바로 동기화합니다.\n" +
+                        "• 여러 번 동기화해도 같은 기록은 중복되지 않습니다.\n" +
+                        "• Health Connect에서 삼성 헬스의 걸음 수 쓰기와 휴대폰 자체 걸음 기록은 꺼 두세요.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

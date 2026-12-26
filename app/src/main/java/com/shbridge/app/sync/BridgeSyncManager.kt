@@ -9,6 +9,8 @@ import com.shbridge.app.model.*
 import com.shbridge.app.samsung.SamsungHealthReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -32,7 +34,18 @@ class BridgeSyncManager(
         rangeDays: Long,
         onMetricUpdate: (MetricSyncResult) -> Unit,
         onLog: (LogLevel, String) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = syncMutex.withLock {
+        withContext(Dispatchers.IO) {
+            syncLocked(selectedCategories, rangeDays, onMetricUpdate, onLog)
+        }
+    }
+
+    private suspend fun syncLocked(
+        selectedCategories: Set<MetricCategory>,
+        rangeDays: Long,
+        onMetricUpdate: (MetricSyncResult) -> Unit,
+        onLog: (LogLevel, String) -> Unit
+    ) {
         // Atomic wall-clock & UTC snapshot prevents midnight rollover mismatches.
         val nowZoned = ZonedDateTime.now()
         val nowLocal = nowZoned.toLocalDateTime()
@@ -155,7 +168,7 @@ class BridgeSyncManager(
             }
         }
 
-        onLog(LogLevel.SUCCESS, "수동 동기화를 모두 마쳤습니다.")
+        onLog(LogLevel.SUCCESS, "동기화를 마쳤습니다.")
     }
 
     private suspend fun syncSingleCategory(
@@ -193,6 +206,11 @@ class BridgeSyncManager(
                     rangeDays = rangeDays,
                     maxInstant = nowInstant
                 )
+                if (raw.isEmpty()) {
+                    // Never clear existing records on an empty read.
+                    onLog(LogLevel.WARN, "[걸음 수] 읽은 걸음이 없어 기존 기록을 그대로 둠")
+                    return success(category, 0, 0)
+                }
                 val mapped = HealthConnectMapper.mapSteps(
                     items = raw,
                     now = nowInstant,
@@ -208,10 +226,10 @@ class BridgeSyncManager(
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
                 val totalSteps = raw.sumOf { it.count }
                 val histMin = SamsungHealthReader.stepGroupMinutesForRange(rangeDays)
-                val bucketDesc = if (histMin == 1) {
-                    "1분 구간 ${raw.size}개"
+                val bucketDesc = if (histMin == 10) {
+                    "10분 구간 ${raw.size}개"
                 } else {
-                    "최근 7일 1분 단위 + 이전 ${histMin}분 단위, 총 ${raw.size}건"
+                    "최근 7일 10분 단위 + 이전 ${histMin}분 단위, 총 ${raw.size}건"
                 }
                 onLog(LogLevel.SUCCESS, "[걸음 수] ${totalSteps}보 읽음 ($bucketDesc), ${written}건 씀")
                 return success(category, raw.size, written)
@@ -561,6 +579,9 @@ class BridgeSyncManager(
     )
 
     companion object {
+        /** Manual and background runs must not delete and rewrite steps at the same time. */
+        private val syncMutex = Mutex()
+
         /**
          * Samsung Health Data SDK does not expose Resting Heart Rate directly.
          * Estimates daily RHR as the 10th percentile of heart rate samples recorded during each

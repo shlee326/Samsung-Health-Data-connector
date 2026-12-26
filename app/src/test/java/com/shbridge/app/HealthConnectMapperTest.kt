@@ -283,10 +283,10 @@ class HealthConnectMapperTest {
 
     @Test
     fun stepBucketing_selectsAdaptiveGranularityAndDeterministicMinuteAlignedIds() {
-        assertEquals(1, SamsungHealthReader.stepGroupMinutesForRange(1L))
-        assertEquals(1, SamsungHealthReader.stepGroupMinutesForRange(7L))
-        assertEquals(5, SamsungHealthReader.stepGroupMinutesForRange(30L))
-        assertEquals(15, SamsungHealthReader.stepGroupMinutesForRange(90L))
+        assertEquals(10, SamsungHealthReader.stepGroupMinutesForRange(1L))
+        assertEquals(10, SamsungHealthReader.stepGroupMinutesForRange(7L))
+        assertEquals(10, SamsungHealthReader.stepGroupMinutesForRange(30L))
+        assertEquals(30, SamsungHealthReader.stepGroupMinutesForRange(90L))
 
         val sampleTime = Instant.parse("2026-12-20T09:17:42Z")
         assertEquals(

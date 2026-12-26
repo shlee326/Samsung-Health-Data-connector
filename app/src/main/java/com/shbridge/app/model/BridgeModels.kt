@@ -12,8 +12,8 @@ enum class MetricCategory(
     val nativeSyncOftenMissing: Boolean = false
 ) {
     STEPS(
-        title = "걸음 수 (분 단위)",
-        subtitle = "StepsType.TOTAL (1/5/15분 단위) → StepsRecord",
+        title = "걸음 수 (10분 단위)",
+        subtitle = "워치+휴대폰 합산값",
         nativeSyncOftenMissing = true
     ),
     ACTIVITY_SUMMARY(
@@ -72,8 +72,8 @@ enum class MetricCategory(
         nativeSyncOftenMissing = true
     ),
     EXERCISE(
-        title = "운동 기록·운동 중 심박·상세 지표",
-        subtitle = "EXERCISE + 심박 + Route + VO2Max/고도/속도/파워 → ExerciseSession 등",
+        title = "운동 기록·운동 중 심박",
+        subtitle = "종목·시간·운동 중 심박",
         nativeSyncOftenMissing = true
     ),
     WATER_INTAKE(
@@ -88,6 +88,8 @@ enum class MetricCategory(
     );
 
     companion object {
+        /** The only metrics this build offers and syncs. */
+        val visibleSet: Set<MetricCategory> = linkedSetOf(STEPS, EXERCISE)
         val allSet: Set<MetricCategory> = entries.toSet()
         val gapFillSet: Set<MetricCategory> = entries.filter { it.nativeSyncOftenMissing }.toSet()
     }

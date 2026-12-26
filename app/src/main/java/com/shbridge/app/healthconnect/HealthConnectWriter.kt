@@ -97,13 +97,6 @@ class HealthConnectWriter(private val context: Context) {
                 MetricCategory.EXERCISE -> {
                     perms.add(HealthPermission.getWritePermission(ExerciseSessionRecord::class))
                     perms.add(HealthPermission.getWritePermission(HeartRateRecord::class))
-                    perms.add(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE)
-                    perms.add(HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class))
-                    perms.add(HealthPermission.getWritePermission(DistanceRecord::class))
-                    perms.add(HealthPermission.getWritePermission(Vo2MaxRecord::class))
-                    perms.add(HealthPermission.getWritePermission(ElevationGainedRecord::class))
-                    perms.add(HealthPermission.getWritePermission(SpeedRecord::class))
-                    perms.add(HealthPermission.getWritePermission(PowerRecord::class))
                 }
                 MetricCategory.WATER_INTAKE ->
                     perms.add(HealthPermission.getWritePermission(HydrationRecord::class))

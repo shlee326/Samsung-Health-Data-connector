@@ -40,9 +40,9 @@ class SamsungHealthReader(private val context: Context) {
         const val SAMSUNG_HEALTH_PACKAGE = "com.sec.android.app.shealth"
 
         internal fun stepGroupMinutesForRange(rangeDays: Long): Int = when {
-            rangeDays <= 14L -> 1
-            rangeDays <= 31L -> 5
-            else -> 15
+            // Samsung stores steps in 10-minute bins. Finer groups split a bin evenly and drop the remainder.
+            rangeDays <= 31L -> 10
+            else -> 30
         }
 
         internal fun buildStepBucketId(startTime: Instant, groupMinutes: Int): String {
@@ -127,7 +127,6 @@ class SamsungHealthReader(private val context: Context) {
                     perms.add(Permission.of(DataTypes.FLOORS_CLIMBED, AccessType.READ))
                 MetricCategory.EXERCISE -> {
                     perms.add(Permission.of(DataTypes.EXERCISE, AccessType.READ))
-                    perms.add(Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ))
                 }
                 MetricCategory.WATER_INTAKE ->
                     perms.add(Permission.of(DataTypes.WATER_INTAKE, AccessType.READ))
@@ -236,7 +235,7 @@ class SamsungHealthReader(private val context: Context) {
         val recent = readStepsSingleTier(
             tierStart = splitLocal,
             tierEnd = end,
-            groupMinutes = 1,
+            groupMinutes = 10,
             minInstant = splitInstant,
             maxInstant = maxInstant
         )
