@@ -32,7 +32,7 @@ data class BridgeUiState(
     val samsungInstalled: Boolean = false,
     val samsungGrantedCount: Int = 0,
     val samsungRequiredCount: Int = 0,
-    val samsungStatusNote: String = "未检测",
+    val samsungStatusNote: String = "확인 전",
     val samsungHcConflictCount: Int = 0,
     val hcAvailability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
     val hcSkinTempSupported: Boolean = false,
@@ -80,7 +80,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
 
             val samsungRequired = samsungReader.permissionsFor(selected)
             var samsungGrantedCount = 0
-            var samsungNote = if (!samsungInstalled) "未检测到 Samsung Health" else "已安装"
+            var samsungNote = if (!samsungInstalled) "삼성 헬스를 찾을 수 없음" else "설치됨"
 
             if (samsungInstalled && samsungRequired.isNotEmpty()) {
                 val res = withContext(Dispatchers.IO) {
@@ -95,12 +95,12 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                 res.onSuccess { granted ->
                     samsungGrantedCount = granted.size
                     samsungNote = if (granted.containsAll(samsungRequired)) {
-                        "全部已授权 (${granted.size}/${samsungRequired.size})"
+                        "모두 허용됨 (${granted.size}/${samsungRequired.size})"
                     } else {
-                        "已授权 ${granted.size}/${samsungRequired.size}"
+                        "허용됨 ${granted.size}/${samsungRequired.size}"
                     }
                 }.onFailure { err ->
-                    samsungNote = "读取权限状态失败: ${err.message ?: err::class.java.simpleName}"
+                    samsungNote = "권한 상태 읽기 실패: ${err.message ?: err::class.java.simpleName}"
                 }
             }
 
@@ -147,10 +147,10 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val selected = _uiState.value.selectedCategories
             if (selected.isEmpty()) {
-                appendLog(LogLevel.WARN, "请先至少勾选一项指标再申请 Samsung Health 权限。")
+                appendLog(LogLevel.WARN, "먼저 항목을 하나 이상 선택한 뒤 삼성 헬스 권한을 요청하세요.")
                 return@launch
             }
-            appendLog(LogLevel.INFO, "正在向 Samsung Health 申请 ${selected.size} 类指标的只读权限...")
+            appendLog(LogLevel.INFO, "삼성 헬스에 ${selected.size}개 항목의 읽기 권한을 요청하는 중...")
             val result = withContext(Dispatchers.IO) {
                 try {
                     Result.success(samsungReader.requestPermissions(activity, selected))
@@ -162,19 +162,19 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
             }
             var launchedResolution = false
             result.onSuccess { granted ->
-                appendLog(LogLevel.SUCCESS, "Samsung Health 授权返回：已授予 ${granted.size} 项权限。")
+                appendLog(LogLevel.SUCCESS, "삼성 헬스 권한 결과: ${granted.size}개 허용됨.")
             }.onFailure { err ->
                 if (err is ResolvablePlatformException && err.hasResolution) {
                     if (!activity.isFinishing && !activity.isDestroyed) {
-                        appendLog(LogLevel.WARN, "Samsung Health 需要平台处理（code=${err.errorCode}），正在拉起解决界面...")
+                        appendLog(LogLevel.WARN, "삼성 헬스에서 처리가 필요합니다(code=${err.errorCode}). 해결 화면을 여는 중...")
                         runCatching {
                             err.resolve(activity)
                             launchedResolution = true
                         }.onFailure { resolveErr ->
-                            appendLog(LogLevel.ERROR, "无法拉起 Samsung Health 解决界面: ${resolveErr.message ?: resolveErr::class.java.simpleName}")
+                            appendLog(LogLevel.ERROR, "삼성 헬스 해결 화면을 열 수 없음: ${resolveErr.message ?: resolveErr::class.java.simpleName}")
                         }
                     } else {
-                        appendLog(LogLevel.WARN, "页面已重建，请重试点击“授权三星”。")
+                        appendLog(LogLevel.WARN, "화면이 다시 만들어졌습니다. '삼성 권한'을 다시 눌러 주세요.")
                     }
                 } else {
                     val detail = if (err is HealthDataException) {
@@ -184,7 +184,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     appendLog(
                         LogLevel.ERROR,
-                        "Samsung Health 授权失败：$detail（请确认已开启 Developer mode for Data Read）"
+                        "삼성 헬스 권한 실패: $detail (Developer mode for Data Read가 켜져 있는지 확인하세요)"
                     )
                 }
             }
@@ -200,9 +200,9 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onEmptyHealthConnectPermissionRequest() {
         if (_uiState.value.selectedCategories.isEmpty()) {
-            appendLog(LogLevel.WARN, "请先至少勾选一项指标再申请 Health Connect 写入权限。")
+            appendLog(LogLevel.WARN, "먼저 항목을 하나 이상 선택한 뒤 Health Connect 쓰기 권한을 요청하세요.")
         } else {
-            appendLog(LogLevel.WARN, "所选指标在当前设备的 Health Connect 版本下暂无可申请的写入权限（例如设备暂不支持皮肤温度）。")
+            appendLog(LogLevel.WARN, "선택한 항목은 이 기기의 Health Connect 버전에서 요청할 수 있는 쓰기 권한이 없습니다(예: 피부 온도 미지원).")
         }
     }
 
@@ -211,7 +211,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         val matched = req.count { it in granted }
         appendLog(
             if (matched == req.size) LogLevel.SUCCESS else LogLevel.WARN,
-            "Health Connect 授权返回：当前已授予 $matched/${req.size} 项写入权限。"
+            "Health Connect 권한 결과: 쓰기 권한 $matched/${req.size}개 허용됨."
         )
         refreshStatus()
     }
@@ -220,11 +220,11 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         val snapshot = _uiState.value
         if (snapshot.isSyncing || snapshot.isAuditingSteps) return
         if (!snapshot.samsungInstalled) {
-            appendLog(LogLevel.ERROR, "[步数对账] 手机未安装 Samsung Health，无法读取基准步数。")
+            appendLog(LogLevel.ERROR, "[걸음 비교] 삼성 헬스가 설치되어 있지 않아 기준 걸음 수를 읽을 수 없습니다.")
             return
         }
         if (snapshot.hcAvailability != HealthConnectAvailability.AVAILABLE) {
-            appendLog(LogLevel.ERROR, "[步数对账] Health Connect 不可用或需要更新。")
+            appendLog(LogLevel.ERROR, "[걸음 비교] Health Connect를 사용할 수 없거나 업데이트가 필요합니다.")
             return
         }
         val readStepsPerm = HealthPermission.getReadPermission(StepsRecord::class)
@@ -235,13 +235,13 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
-                    appendLog(LogLevel.ERROR, "[步数对账] 读取 HC 权限状态失败: ${t.message ?: t::class.java.simpleName}")
+                    appendLog(LogLevel.ERROR, "[걸음 비교] HC 권한 상태 읽기 실패: ${t.message ?: t::class.java.simpleName}")
                     return@withContext null
                 }
             } ?: return@launch
 
             if (readStepsPerm !in granted) {
-                appendLog(LogLevel.INFO, "正在申请 Health Connect 步数读取权限以执行今日步数对账...")
+                appendLog(LogLevel.INFO, "오늘 걸음 비교를 위해 Health Connect 걸음 읽기 권한을 요청하는 중...")
                 onNeedPermission(setOf(readStepsPerm))
             } else {
                 runTodayStepsAuditInternal()
@@ -254,7 +254,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         if (readStepsPerm in granted) {
             viewModelScope.launch { runTodayStepsAuditInternal() }
         } else {
-            appendLog(LogLevel.WARN, "[步数对账] 未授予 Health Connect 步数读取权限，已取消对账。")
+            appendLog(LogLevel.WARN, "[걸음 비교] Health Connect 걸음 읽기 권한이 없어 비교를 취소했습니다.")
         }
     }
 
@@ -281,41 +281,41 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
             val shTotal = shBuckets.sumOf { it.count }
             appendLog(
                 LogLevel.INFO,
-                "[步数对账] 三星健康今日总步数: $shTotal 步（${shBuckets.size} 个 1 分钟桶）"
+                "[걸음 비교] 삼성 헬스 오늘 걸음 수: ${shTotal}보 (1분 구간 ${shBuckets.size}개)"
             )
             appendLog(
                 if (report.aggregatedTotal == shTotal) LogLevel.SUCCESS else LogLevel.WARN,
-                "[步数对账] Health Connect 官方聚合 (COUNT_TOTAL): ${report.aggregatedTotal} 步"
+                "[걸음 비교] Health Connect 합계 (COUNT_TOTAL): ${report.aggregatedTotal}보"
             )
             val ownPkg = getApplication<Application>().packageName
             fun formatOriginLabel(pkg: String): String = when {
-                pkg == ownPkg -> "本工具 ($pkg)"
-                pkg == SamsungHealthReader.SAMSUNG_HEALTH_PACKAGE -> "三星健康 ($pkg)"
-                pkg.startsWith("com.android.healthconnect.phone") -> "Android 系统内置本机计步 ($pkg)"
-                pkg == "nl.appyhapps.healthsync" -> "Health Sync 残留 ($pkg)"
+                pkg == ownPkg -> "이 앱 ($pkg)"
+                pkg == SamsungHealthReader.SAMSUNG_HEALTH_PACKAGE -> "삼성 헬스 ($pkg)"
+                pkg.startsWith("com.android.healthconnect.phone") -> "휴대폰 자체 걸음 측정 ($pkg)"
+                pkg == "nl.appyhapps.healthsync" -> "Health Sync 잔여 기록 ($pkg)"
                 else -> pkg
             }
 
             val detail = if (report.byOrigin.isEmpty()) {
-                "暂无记录"
+                "기록 없음"
             } else {
-                report.byOrigin.entries.joinToString("；") { (pkg, pair) ->
-                    "${formatOriginLabel(pkg)} = ${pair.second} 步 (${pair.first} 条)"
+                report.byOrigin.entries.joinToString("; ") { (pkg, pair) ->
+                    "${formatOriginLabel(pkg)} = ${pair.second}보 (${pair.first}건)"
                 }
             }
-            appendLog(LogLevel.INFO, "[步数对账] HC 今日各数据源明细: $detail")
+            appendLog(LogLevel.INFO, "[걸음 비교] HC 오늘 출처별 내역: $detail")
 
             val extraOrigins = report.byOrigin.keys.filter { it != ownPkg }
             if (extraOrigins.isNotEmpty()) {
                 appendLog(
                     LogLevel.WARN,
-                    "[步数对账] 检测到其他写入源残留: ${extraOrigins.joinToString(", ") { formatOriginLabel(it) }}；若总数与三星健康不一致，请在 Health Connect 设置中调整优先级或删除这些来源的旧数据。"
+                    "[걸음 비교] 다른 출처의 기록이 남아 있음: ${extraOrigins.joinToString(", ") { formatOriginLabel(it) }}. 합계가 삼성 헬스와 다르면 Health Connect 설정에서 우선순위를 바꾸거나 해당 출처의 이전 데이터를 삭제하세요."
                 )
             }
             if (extraOrigins.any { it.startsWith("com.android.healthconnect.phone") }) {
                 appendLog(
                     LogLevel.WARN,
-                    "[步数对账] 提示：Android 17 Health Connect 默认开启了「本机手机传感器计步」（仅含手机步数，与本工具同步的手机+手表合并步数重叠）。请点上方「设置」进入 Health Connect →「活动 → 步数 → 数据源和优先级」，将「SH → Health Connect」拖到第 1 位（或关闭本机计步并删除其旧记录）。"
+                    "[걸음 비교] 안내: Android 17 Health Connect는 휴대폰 자체 걸음 측정이 기본으로 켜져 있습니다(휴대폰 걸음만 포함하며, 이 앱이 넣는 휴대폰+워치 합산 걸음과 겹칩니다). 위의 'HC 설정'에서 '활동 → 걸음 수 → 데이터 소스 및 우선순위'로 들어가 'SH → Health Connect'를 1순위로 옮기세요(또는 휴대폰 자체 측정을 끄고 이전 기록을 삭제하세요)."
                 )
             }
         } catch (ce: CancellationException) {
@@ -326,7 +326,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 "${t::class.java.simpleName}: ${t.message ?: "unknown"}"
             }
-            appendLog(LogLevel.ERROR, "[步数对账] 执行失败: $detail")
+            appendLog(LogLevel.ERROR, "[걸음 비교] 실행 실패: $detail")
         } finally {
             _uiState.update { it.copy(isAuditingSteps = false) }
         }
@@ -358,21 +358,21 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
         val snapshot = _uiState.value
         if (snapshot.isSyncing) return
         if (snapshot.selectedCategories.isEmpty()) {
-            appendLog(LogLevel.WARN, "请至少勾选一个要同步的指标。")
+            appendLog(LogLevel.WARN, "동기화할 항목을 하나 이상 선택하세요.")
             return
         }
         if (!snapshot.samsungInstalled) {
-            appendLog(LogLevel.ERROR, "手机未安装 Samsung Health，无法读取数据。")
+            appendLog(LogLevel.ERROR, "삼성 헬스가 설치되어 있지 않아 데이터를 읽을 수 없습니다.")
             return
         }
         if (snapshot.hcAvailability != HealthConnectAvailability.AVAILABLE) {
-            appendLog(LogLevel.ERROR, "Health Connect 不可用或需要更新，无法写入数据。")
+            appendLog(LogLevel.ERROR, "Health Connect를 사용할 수 없거나 업데이트가 필요해 데이터를 쓸 수 없습니다.")
             return
         }
         if (snapshot.samsungHcConflictCount > 0) {
             appendLog(
                 LogLevel.WARN,
-                "检测到三星健康仍开启了 ${snapshot.samsungHcConflictCount} 项重叠的 Health Connect 写入权限，可能导致步数/热量虚高，建议前往 HC 设置关闭三星健康的写入权限。"
+                "삼성 헬스의 Health Connect 쓰기 권한 ${snapshot.samsungHcConflictCount}개가 겹쳐서 켜져 있습니다. 걸음 수나 칼로리가 부풀 수 있으니 HC 설정에서 삼성 헬스의 겹치는 쓰기 권한을 끄는 것이 좋습니다."
             )
         }
 
@@ -407,7 +407,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     "${t::class.java.simpleName}: ${t.message}"
                 }
-                appendLog(LogLevel.ERROR, "同步过程异常中断: $detail")
+                appendLog(LogLevel.ERROR, "동기화가 비정상 중단됨: $detail")
             } finally {
                 _uiState.update { it.copy(isSyncing = false) }
                 refreshStatus()

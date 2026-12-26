@@ -46,14 +46,14 @@ class BridgeSyncManager(
         }
         val startInstant = start.atZone(nowZoned.zone).toInstant()
 
-        onLog(LogLevel.INFO, "开始同步：时间范围 $start → $nowLocal，已选 ${selectedCategories.size} 类指标")
+        onLog(LogLevel.INFO, "동기화 시작: 기간 $start → $nowLocal, 선택 항목 ${selectedCategories.size}개")
 
         val grantedHc = try {
             hcWriter.getGrantedPermissions()
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            onLog(LogLevel.ERROR, "无法获取 Health Connect 权限状态: ${t.message ?: t::class.java.simpleName}")
+            onLog(LogLevel.ERROR, "Health Connect 권한 상태를 가져올 수 없음: ${t.message ?: t::class.java.simpleName}")
             emptySet()
         }
 
@@ -100,7 +100,7 @@ class BridgeSyncManager(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                onLog(LogLevel.WARN, "[$label] 未能读取睡眠关联会话，将仅同步独立记录: ${formatError(t)}")
+                onLog(LogLevel.WARN, "[$label] 연계된 수면 기록을 읽지 못해 개별 기록만 동기화함: ${formatError(t)}")
                 emptySet()
             }
         }
@@ -113,7 +113,7 @@ class BridgeSyncManager(
                 MetricSyncResult(
                     category = category,
                     status = MetricSyncStatus.SYNCING,
-                    message = "同步中..."
+                    message = "동기화 중..."
                 )
             )
 
@@ -144,7 +144,7 @@ class BridgeSyncManager(
                 throw ce
             } catch (t: Throwable) {
                 val msg = formatError(t)
-                onLog(LogLevel.ERROR, "[${category.title}] 失败: $msg")
+                onLog(LogLevel.ERROR, "[${category.title}] 실패: $msg")
                 onMetricUpdate(
                     MetricSyncResult(
                         category = category,
@@ -155,7 +155,7 @@ class BridgeSyncManager(
             }
         }
 
-        onLog(LogLevel.SUCCESS, "本次手动同步全部完成。")
+        onLog(LogLevel.SUCCESS, "수동 동기화를 모두 마쳤습니다.")
     }
 
     private suspend fun syncSingleCategory(
@@ -185,7 +185,7 @@ class BridgeSyncManager(
         when (category) {
             MetricCategory.STEPS -> {
                 if (!hasHcPerm(StepsRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 步数写入权限")
+                    return skipped(category, "Health Connect 걸음 수 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readSteps(
                     start = start,
@@ -209,11 +209,11 @@ class BridgeSyncManager(
                 val totalSteps = raw.sumOf { it.count }
                 val histMin = SamsungHealthReader.stepGroupMinutesForRange(rangeDays)
                 val bucketDesc = if (histMin == 1) {
-                    "${raw.size} 个 1 分钟桶"
+                    "1분 구간 ${raw.size}개"
                 } else {
-                    "近 7 天 1 分钟桶 + 历史 $histMin 分钟桶，共 ${raw.size} 条"
+                    "최근 7일 1분 단위 + 이전 ${histMin}분 단위, 총 ${raw.size}건"
                 }
-                onLog(LogLevel.SUCCESS, "[步数] 读取 $totalSteps 步（$bucketDesc），写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[걸음 수] ${totalSteps}보 읽음 ($bucketDesc), ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
@@ -222,7 +222,7 @@ class BridgeSyncManager(
                 val canTotalCal = hasHcPerm(TotalCaloriesBurnedRecord::class)
                 val canDist = hasHcPerm(DistanceRecord::class)
                 if (!canActiveCal && !canTotalCal && !canDist) {
-                    return skipped(category, "缺少活动卡路里/总卡路里/距离写入权限")
+                    return skipped(category, "활동 칼로리/총 칼로리/거리 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readDailyActivitySummary(start, end, maxInstant = nowInstant)
                 val mapped = HealthConnectMapper.mapActivitySummary(
@@ -266,13 +266,13 @@ class BridgeSyncManager(
                     (canActiveCal || canTotalCal) && hasCal && written > 0,
                     canDist && hasDist && written > 0
                 )
-                onLog(LogLevel.SUCCESS, "[活动汇总] 读取 ${raw.size} 天，写入 $written 条记录")
+                onLog(LogLevel.SUCCESS, "[활동 요약] ${raw.size}일 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.HEART_RATE -> {
                 if (!hasHcPerm(HeartRateRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 心率写入权限")
+                    return skipped(category, "Health Connect 심박수 쓰기 권한 없음")
                 }
                 val raw = loadHeartRateOnce(null).filter { !it.endTime.isBefore(startInstant) }
                 val mapped = HealthConnectMapper.mapHeartRate(
@@ -283,20 +283,20 @@ class BridgeSyncManager(
                 )
                 val totalSamples = raw.sumOf { it.samples.size }
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[心率] 读取 ${raw.size} 段（$totalSamples 采样点），写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[심박수] ${raw.size}구간 읽음 (측정값 ${totalSamples}개), ${written}건 씀")
                 return success(category, totalSamples, written)
             }
 
             MetricCategory.ESTIMATED_RHR -> {
                 if (!hasHcPerm(RestingHeartRateRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 静息心率写入权限")
+                    return skipped(category, "Health Connect 안정 시 심박수 쓰기 권한 없음")
                 }
                 val sleeps = try {
                     loadSleepOnce()
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
-                    onLog(LogLevel.WARN, "[静息心率推算] 未能读取睡眠会话，将按夜间 00:00–06:00 心率估算: ${formatError(t)}")
+                    onLog(LogLevel.WARN, "[안정 시 심박수 추정] 수면 기록을 읽지 못해 00:00–06:00 심박으로 추정함: ${formatError(t)}")
                     emptyList()
                 }
                 val hrs = loadHeartRateOnce(sleeps)
@@ -308,13 +308,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[静息心率推算] 推算 ${estimated.size} 天，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[안정 시 심박수 추정] ${estimated.size}일 추정, ${written}건 씀")
                 return success(category, estimated.size, written)
             }
 
             MetricCategory.SLEEP -> {
                 if (!hasHcPerm(SleepSessionRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 睡眠写入权限")
+                    return skipped(category, "Health Connect 수면 쓰기 권한 없음")
                 }
                 val raw = loadSleepOnce()
                 val mapped = HealthConnectMapper.mapSleep(
@@ -324,15 +324,15 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[睡眠] 读取 ${raw.size} 次睡眠，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[수면] 수면 ${raw.size}회 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.BLOOD_OXYGEN -> {
                 if (!hasHcPerm(OxygenSaturationRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 血氧写入权限")
+                    return skipped(category, "Health Connect 혈중 산소 쓰기 권한 없음")
                 }
-                val sleepUids = tryLoadSleepUids("血氧")
+                val sleepUids = tryLoadSleepUids("혈중 산소")
                 val raw = samsungReader.readBloodOxygen(start, end, sleepUids, onWarning = warnLog)
                 val mapped = HealthConnectMapper.mapBloodOxygen(
                     items = raw,
@@ -341,18 +341,18 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[血氧] 读取 ${raw.size} 条（含睡眠关联分钟聚合），写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[혈중 산소] ${raw.size}건 읽음 (수면 연계 분 단위 포함), ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.SKIN_TEMPERATURE -> {
                 if (!hcWriter.isSkinTemperatureSupported()) {
-                    return skipped(category, "当前设备 Health Connect 版本暂不支持皮肤温度")
+                    return skipped(category, "이 기기의 Health Connect 버전은 피부 온도를 지원하지 않음")
                 }
                 if (!hasHcPerm(SkinTemperatureRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 皮肤温度写入权限")
+                    return skipped(category, "Health Connect 피부 온도 쓰기 권한 없음")
                 }
-                val sleepUids = tryLoadSleepUids("皮肤温度")
+                val sleepUids = tryLoadSleepUids("피부 온도")
                 val raw = samsungReader.readSkinTemperature(start, end, sleepUids, onWarning = warnLog)
                 val mapped = HealthConnectMapper.mapSkinTemperature(
                     items = raw,
@@ -361,13 +361,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[皮肤温度] 读取 ${raw.size} 段（含睡眠关联），写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[피부 온도] ${raw.size}구간 읽음 (수면 연계 포함), ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.BODY_TEMPERATURE -> {
                 if (!hasHcPerm(BodyTemperatureRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 体温写入权限")
+                    return skipped(category, "Health Connect 체온 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readBodyTemperature(start, end)
                 val mapped = HealthConnectMapper.mapBodyTemperature(
@@ -377,7 +377,7 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[体温] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[체온] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
@@ -389,7 +389,7 @@ class BridgeSyncManager(
                 val canWater = hasHcPerm(BodyWaterMassRecord::class)
                 val canBmr = hasHcPerm(BasalMetabolicRateRecord::class)
                 if (!canWeight && !canHeight && !canBodyFat && !canLean && !canWater && !canBmr) {
-                    return skipped(category, "缺少 Health Connect 身体成分写入权限")
+                    return skipped(category, "Health Connect 체성분 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readBodyComposition(start, end)
                 val mapped = HealthConnectMapper.mapBodyComposition(
@@ -409,13 +409,13 @@ class BridgeSyncManager(
                     }
                 }
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[身体成分] 读取 ${raw.size} 次测量，拆分写入 $written 条指标")
+                onLog(LogLevel.SUCCESS, "[체성분] 측정 ${raw.size}회 읽음, 지표 ${written}건으로 나눠 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.BLOOD_PRESSURE -> {
                 if (!hasHcPerm(BloodPressureRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 血压写入权限")
+                    return skipped(category, "Health Connect 혈압 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readBloodPressure(start, end)
                 val mapped = HealthConnectMapper.mapBloodPressure(
@@ -425,13 +425,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[血压] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[혈압] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.BLOOD_GLUCOSE -> {
                 if (!hasHcPerm(BloodGlucoseRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 血糖写入权限")
+                    return skipped(category, "Health Connect 혈당 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readBloodGlucose(start, end)
                 val mapped = HealthConnectMapper.mapBloodGlucose(
@@ -441,13 +441,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[血糖] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[혈당] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.FLOORS_CLIMBED -> {
                 if (!hasHcPerm(FloorsClimbedRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 爬楼写入权限")
+                    return skipped(category, "Health Connect 오른 층수 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readFloorsClimbed(start, end)
                 val mapped = HealthConnectMapper.mapFloorsClimbed(
@@ -457,13 +457,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[爬楼] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[오른 층수] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.EXERCISE -> {
                 if (!hasHcPerm(ExerciseSessionRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 运动写入权限")
+                    return skipped(category, "Health Connect 운동 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readExercises(start, end)
                 val canRoute = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in grantedHc
@@ -491,20 +491,20 @@ class BridgeSyncManager(
                 val routeCount = raw.count { it.route.isNotEmpty() }
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
                 val dedupNote = if ((canCal && activitySummarySyncedCal) || (canDist && activitySummarySyncedDist)) {
-                    "（热量/距离已由日常活动汇总覆盖，自动跳过防重复）"
+                    " (칼로리/거리는 일상 활동 항목에 포함되어 중복 방지를 위해 건너뜀)"
                 } else {
                     ""
                 }
                 onLog(
                     LogLevel.SUCCESS,
-                    "[运动] 读取 ${raw.size} 次（含 GPS 路线 $routeCount 次），写入 $written 条记录$dedupNote"
+                    "[운동] ${raw.size}회 읽음 (GPS 경로 ${routeCount}회 포함), ${written}건 씀$dedupNote"
                 )
                 return success(category, raw.size, written)
             }
 
             MetricCategory.WATER_INTAKE -> {
                 if (!hasHcPerm(HydrationRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 饮水写入权限")
+                    return skipped(category, "Health Connect 물 섭취 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readWaterIntake(start, end)
                 val mapped = HealthConnectMapper.mapWaterIntake(
@@ -514,13 +514,13 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[饮水] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[물 섭취] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
 
             MetricCategory.NUTRITION -> {
                 if (!hasHcPerm(NutritionRecord::class)) {
-                    return skipped(category, "缺少 Health Connect 饮食营养写入权限")
+                    return skipped(category, "Health Connect 식사·영양 쓰기 권한 없음")
                 }
                 val raw = samsungReader.readNutrition(start, end)
                 val mapped = HealthConnectMapper.mapNutrition(
@@ -530,7 +530,7 @@ class BridgeSyncManager(
                     onWarning = warnLog
                 )
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
-                onLog(LogLevel.SUCCESS, "[饮食营养] 读取 ${raw.size} 条，写入 $written 条")
+                onLog(LogLevel.SUCCESS, "[식사·영양] ${raw.size}건 읽음, ${written}건 씀")
                 return success(category, raw.size, written)
             }
         }
@@ -548,7 +548,7 @@ class BridgeSyncManager(
         status = MetricSyncStatus.SUCCESS,
         readCount = read,
         writtenCount = written,
-        message = "读 $read → 写 $written"
+        message = "읽음 $read → 씀 $written"
     )
 
     private fun skipped(cat: MetricCategory, reason: String) = MetricSyncResult(

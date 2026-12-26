@@ -58,7 +58,7 @@ fun BridgeScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "个人本地同步桥接 · 供 Muse 直接读取",
+                            text = "개인용 로컬 동기화 · Muse에서 바로 읽기",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -66,7 +66,7 @@ fun BridgeScreen(
                 },
                 actions = {
                     IconButton(onClick = onRefreshStatus, enabled = !state.isSyncing) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新状态")
+                        Icon(Icons.Default.Refresh, contentDescription = "상태 새로고침")
                     }
                 }
             )
@@ -94,12 +94,12 @@ fun BridgeScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("正在同步中，请保持在前台...")
+                            Text("동기화 중입니다. 앱을 켜 두세요...")
                         } else {
                             Icon(BridgeIcons.Sync, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "立即同步所选 ${state.selectedCategories.size} 类指标（${state.selectedRange.label}）",
+                                "지금 동기화: ${state.selectedCategories.size}개 항목 (${state.selectedRange.label})",
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -215,7 +215,7 @@ private fun CrashTraceCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "检测到上次闪退日志（点右侧复制）",
+                    text = "지난번 앱 종료 오류 기록이 있음 (오른쪽을 눌러 복사)",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer
@@ -224,14 +224,14 @@ private fun CrashTraceCard(
                     IconButton(onClick = onCopy) {
                         Icon(
                             BridgeIcons.ContentCopy,
-                            contentDescription = "复制闪退日志",
+                            contentDescription = "오류 기록 복사",
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(
                             BridgeIcons.DeleteSweep,
-                            contentDescription = "清除",
+                            contentDescription = "지우기",
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -263,7 +263,7 @@ private fun PermissionsStatusCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "1. 双端连接与授权状态",
+                text = "1. 연결 및 권한 상태",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -275,7 +275,7 @@ private fun PermissionsStatusCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Samsung Health（只读）", fontWeight = FontWeight.Medium)
+                    Text("삼성 헬스 (읽기)", fontWeight = FontWeight.Medium)
                     Text(
                         text = state.samsungStatusNote,
                         style = MaterialTheme.typography.bodySmall,
@@ -291,7 +291,7 @@ private fun PermissionsStatusCard(
                     onClick = onRequestSamsungPermissions,
                     enabled = state.samsungInstalled && !state.isSyncing
                 ) {
-                    Text("授权三星")
+                    Text("삼성 권한")
                 }
             }
 
@@ -300,11 +300,11 @@ private fun PermissionsStatusCard(
             // Health Connect status
             val hcStatusText = when (state.hcAvailability) {
                 HealthConnectAvailability.AVAILABLE -> {
-                    val skinNote = if (state.hcSkinTempSupported) "支持皮肤温度" else "暂不支持皮肤温度"
-                    "已授权 ${state.hcGrantedCount}/${state.hcRequiredCount} 项写入 · $skinNote"
+                    val skinNote = if (state.hcSkinTempSupported) "피부 온도 지원" else "피부 온도 미지원"
+                    "쓰기 ${state.hcGrantedCount}/${state.hcRequiredCount}개 허용됨 · $skinNote"
                 }
-                HealthConnectAvailability.UPDATE_REQUIRED -> "Health Connect 需要更新"
-                HealthConnectAvailability.UNAVAILABLE -> "当前设备不支持 Health Connect"
+                HealthConnectAvailability.UPDATE_REQUIRED -> "Health Connect 업데이트 필요"
+                HealthConnectAvailability.UNAVAILABLE -> "이 기기는 Health Connect를 지원하지 않음"
             }
 
             Column(
@@ -315,7 +315,7 @@ private fun PermissionsStatusCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text("Health Connect（写入）", fontWeight = FontWeight.Medium)
+                    Text("Health Connect (쓰기)", fontWeight = FontWeight.Medium)
                     Text(
                         text = hcStatusText,
                         style = MaterialTheme.typography.bodySmall,
@@ -339,7 +339,7 @@ private fun PermissionsStatusCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("授权 HC", maxLines = 1)
+                        Text("HC 권한", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onAuditTodaySteps,
@@ -349,14 +349,14 @@ private fun PermissionsStatusCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (state.isAuditingSteps) "对账中..." else "步数对账", maxLines = 1)
+                        Text(if (state.isAuditingSteps) "비교 중..." else "걸음 비교", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onOpenHcSettings,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("HC 设置", maxLines = 1)
+                        Text("HC 설정", maxLines = 1)
                     }
                 }
             }
@@ -368,7 +368,7 @@ private fun PermissionsStatusCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "⚠️ 检测到三星健康仍开启了 ${state.samsungHcConflictCount} 项重叠的 HC 写入权限，会导致步数/热量在 HC 与 Muse 中虚高。请点「设置」关闭三星健康的 HC 写入权限并清理其旧记录。",
+                        text = "⚠️ 삼성 헬스의 HC 쓰기 권한 ${state.samsungHcConflictCount}개가 겹쳐서 켜져 있습니다. HC와 Muse에서 걸음 수나 칼로리가 부풀 수 있습니다. 'HC 설정'에서 삼성 헬스의 겹치는 쓰기 권한을 끄고 이전 기록을 정리하세요.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF92400E),
                         modifier = Modifier.padding(10.dp)
@@ -391,7 +391,7 @@ private fun TimeRangeCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "2. 选择同步时间范围",
+                text = "2. 동기화 기간 선택",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -430,7 +430,7 @@ private fun MetricPresetHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "3. 选择要同步的指标 ($selectedCount/$totalCount)",
+                text = "3. 동기화할 항목 선택 ($selectedCount/$totalCount)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -444,17 +444,17 @@ private fun MetricPresetHeader(
             AssistChip(
                 onClick = onSelectAll,
                 enabled = enabled,
-                label = { Text("全选（全量接管）") }
+                label = { Text("전체 선택") }
             )
             AssistChip(
                 onClick = onSelectGapFill,
                 enabled = enabled,
-                label = { Text("仅原生缺失项") }
+                label = { Text("누락 항목만") }
             )
             AssistChip(
                 onClick = onClearAll,
                 enabled = enabled,
-                label = { Text("清空") }
+                label = { Text("모두 해제") }
             )
         }
     }
@@ -504,7 +504,7 @@ private fun MetricRowCard(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = "原生常缺",
+                                text = "자주 누락",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -547,19 +547,19 @@ private fun MetricRowCard(
                     )
                     MetricSyncStatus.SUCCESS -> Icon(
                         Icons.Default.CheckCircle,
-                        contentDescription = "成功",
+                        contentDescription = "성공",
                         tint = Color(0xFF15803D),
                         modifier = Modifier.size(20.dp)
                     )
                     MetricSyncStatus.SKIPPED -> Icon(
                         Icons.Default.Warning,
-                        contentDescription = "跳过",
+                        contentDescription = "건너뜀",
                         tint = Color(0xFFB45309),
                         modifier = Modifier.size(20.dp)
                     )
                     MetricSyncStatus.ERROR -> Icon(
                         BridgeIcons.Error,
-                        contentDescription = "错误",
+                        contentDescription = "오류",
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(20.dp)
                     )
@@ -591,14 +591,14 @@ private fun UsageTipsCard() {
             Spacer(Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "防重复与指标边界说明",
+                    text = "중복 방지 및 항목 안내",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "• 幂等去重：本工具写入 Health Connect 的每条记录都带固定 clientRecordId，反复点击同步不会产生重复数据。\n" +
-                        "• 避免与三星原生重复：若选择「全选（全量接管）」，建议在 Health Connect 设置中关闭 Samsung Health 的写入权限；若保留三星原生同步，可点「仅原生缺失项」。\n" +
-                        "• 三星未开放指标：HRV 与呼吸率目前未在 Samsung Health Data SDK 中开放；静息心率通过睡眠期心率第 10 百分位近似推算。",
+                    text = "• 중복 방지: 이 앱이 쓰는 모든 기록에는 고정 ID(clientRecordId)가 있어 여러 번 동기화해도 중복되지 않습니다.\n" +
+                        "• 삼성 헬스와 중복 방지: '전체 선택'을 쓰면 Health Connect 설정에서 삼성 헬스의 쓰기 권한을 끄세요. 삼성 헬스 자체 동기화를 유지하려면 '누락 항목만'을 쓰세요.\n" +
+                        "• 삼성이 제공하지 않는 항목: HRV와 호흡수는 Samsung Health Data SDK에서 제공되지 않습니다. 안정 시 심박수는 수면 중 심박 하위 10% 지점으로 추정합니다.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -621,22 +621,22 @@ private fun SyncLogsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "同步日志 (${logs.size})",
+                    text = "동기화 로그 (${logs.size})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Row {
                     IconButton(onClick = onCopy, enabled = logs.isNotEmpty()) {
-                        Icon(BridgeIcons.ContentCopy, contentDescription = "复制日志")
+                        Icon(BridgeIcons.ContentCopy, contentDescription = "로그 복사")
                     }
                     IconButton(onClick = onClear, enabled = logs.isNotEmpty()) {
-                        Icon(BridgeIcons.DeleteSweep, contentDescription = "清空日志")
+                        Icon(BridgeIcons.DeleteSweep, contentDescription = "로그 지우기")
                     }
                 }
             }
             if (logs.isEmpty()) {
                 Text(
-                    text = "暂无同步记录。完成双端授权后点击底部按钮开始手动同步。",
+                    text = "동기화 기록이 없습니다. 두 권한을 모두 허용한 뒤 아래 버튼을 눌러 동기화하세요.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

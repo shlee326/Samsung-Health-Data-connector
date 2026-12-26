@@ -12,77 +12,77 @@ enum class MetricCategory(
     val nativeSyncOftenMissing: Boolean = false
 ) {
     STEPS(
-        title = "步数 (分钟级高精度分桶)",
-        subtitle = "StepsType.TOTAL (1/5/15分钟级) → StepsRecord",
+        title = "걸음 수 (분 단위)",
+        subtitle = "StepsType.TOTAL (1/5/15분 단위) → StepsRecord",
         nativeSyncOftenMissing = true
     ),
     ACTIVITY_SUMMARY(
-        title = "日常活动消耗与距离",
-        subtitle = "ActivitySummary (日级) → ActiveCalories + TotalCalories + Distance",
+        title = "일상 활동 칼로리·거리",
+        subtitle = "ActivitySummary (하루 단위) → ActiveCalories + TotalCalories + Distance",
         nativeSyncOftenMissing = true
     ),
     HEART_RATE(
-        title = "心率 (含连续序列)",
+        title = "심박수 (연속 측정 포함)",
         subtitle = "HEART_RATE → HeartRateRecord",
         nativeSyncOftenMissing = false
     ),
     ESTIMATED_RHR(
-        title = "静息心率 (睡眠心率推算)",
-        subtitle = "基于睡眠期心率第10百分位估算 → RestingHeartRateRecord",
+        title = "안정 시 심박수 (수면 심박으로 추정)",
+        subtitle = "수면 중 심박 하위 10% 지점으로 추정 → RestingHeartRateRecord",
         nativeSyncOftenMissing = true
     ),
     SLEEP(
-        title = "睡眠与分期",
-        subtitle = "SLEEP (清醒/浅睡/深睡/REM) → SleepSessionRecord",
+        title = "수면·수면 단계",
+        subtitle = "SLEEP (깸/얕은 수면/깊은 수면/REM) → SleepSessionRecord",
         nativeSyncOftenMissing = false
     ),
     BLOOD_OXYGEN(
-        title = "血氧 SpO2 (含睡眠关联)",
-        subtitle = "BLOOD_OXYGEN + Sleep关联 → OxygenSaturationRecord",
+        title = "혈중 산소 SpO2 (수면 측정 포함)",
+        subtitle = "BLOOD_OXYGEN + 수면 연계 → OxygenSaturationRecord",
         nativeSyncOftenMissing = true
     ),
     SKIN_TEMPERATURE(
-        title = "皮肤温度 (含睡眠关联)",
-        subtitle = "SKIN_TEMPERATURE + Sleep关联 → SkinTemperatureRecord",
+        title = "피부 온도 (수면 측정 포함)",
+        subtitle = "SKIN_TEMPERATURE + 수면 연계 → SkinTemperatureRecord",
         nativeSyncOftenMissing = true
     ),
     BODY_TEMPERATURE(
-        title = "体温",
+        title = "체온",
         subtitle = "BODY_TEMPERATURE → BodyTemperatureRecord",
         nativeSyncOftenMissing = false
     ),
     BODY_COMPOSITION(
-        title = "身体成分 (体脂/肌肉/体水分/BMR)",
+        title = "체성분 (체지방/근육/체수분/BMR)",
         subtitle = "BODY_COMPOSITION → Weight/Height/BodyFat/LeanMass/BodyWater/BMR",
         nativeSyncOftenMissing = true
     ),
     BLOOD_PRESSURE(
-        title = "血压",
+        title = "혈압",
         subtitle = "BLOOD_PRESSURE → BloodPressureRecord",
         nativeSyncOftenMissing = false
     ),
     BLOOD_GLUCOSE(
-        title = "血糖 (含 CGM 序列)",
+        title = "혈당 (CGM 연속 측정 포함)",
         subtitle = "BLOOD_GLUCOSE → BloodGlucoseRecord",
         nativeSyncOftenMissing = false
     ),
     FLOORS_CLIMBED(
-        title = "爬楼层数",
+        title = "오른 층수",
         subtitle = "FLOORS_CLIMBED → FloorsClimbedRecord",
         nativeSyncOftenMissing = true
     ),
     EXERCISE(
-        title = "运动记录、GPS路线与进阶指标",
-        subtitle = "EXERCISE + Route + VO2Max/爬升/速度/功率 → ExerciseSession 等",
+        title = "운동 기록·GPS 경로·상세 지표",
+        subtitle = "EXERCISE + Route + VO2Max/고도/속도/파워 → ExerciseSession 등",
         nativeSyncOftenMissing = true
     ),
     WATER_INTAKE(
-        title = "饮水量",
+        title = "물 섭취량",
         subtitle = "WATER_INTAKE → HydrationRecord",
         nativeSyncOftenMissing = false
     ),
     NUTRITION(
-        title = "饮食与营养素",
+        title = "식사·영양소",
         subtitle = "NUTRITION → NutritionRecord",
         nativeSyncOftenMissing = false
     );
@@ -94,11 +94,11 @@ enum class MetricCategory(
 }
 
 enum class SyncRangePreset(val label: String, val days: Long) {
-    TODAY("今天", 1),
-    LAST_7_DAYS("近 7 天", 7),
-    LAST_30_DAYS("近 30 天", 30),
-    LAST_90_DAYS("近 90 天", 90),
-    LAST_180_DAYS("近 180 天", 180)
+    TODAY("오늘", 1),
+    LAST_7_DAYS("최근 7일", 7),
+    LAST_30_DAYS("최근 30일", 30),
+    LAST_90_DAYS("최근 90일", 90),
+    LAST_180_DAYS("최근 180일", 180)
 }
 
 enum class MetricSyncStatus {

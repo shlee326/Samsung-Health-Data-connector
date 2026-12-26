@@ -132,7 +132,7 @@ class HealthConnectWriter(private val context: Context) {
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            onWarning("清理本应用旧 ${recordClass.simpleName} 记录失败: ${t.message ?: t::class.java.simpleName}")
+            onWarning("이 앱의 이전 ${recordClass.simpleName} 기록 정리 실패: ${t.message ?: t::class.java.simpleName}")
         }
     }
 
@@ -216,13 +216,13 @@ class HealthConnectWriter(private val context: Context) {
                         chunkFailures++
                         if (chunkFailures <= 3) {
                             onWarning(
-                                "单条写入失败 (${record::class.simpleName}): ${singleErr.message}"
+                                "개별 기록 쓰기 실패 (${record::class.simpleName}): ${singleErr.message}"
                             )
                         }
                     }
                 }
                 if (chunkFailures > 3) {
-                    onWarning("同一批次中另有 ${chunkFailures - 3} 条写入失败 (批次原因: ${chunkErr.message})")
+                    onWarning("같은 묶음에서 추가로 ${chunkFailures - 3}건 쓰기 실패 (원인: ${chunkErr.message})")
                 }
             }
         }

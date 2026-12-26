@@ -27,20 +27,20 @@ class PermissionsRationaleActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "SH → Health Connect 隐私与权限说明",
+                            text = "SH → Health Connect 개인정보 및 권한 안내",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "本应用是纯本地运行的个人健康数据桥接工具：\n\n" +
-                                "1. 仅在您手动点击“同步”时，从本机 Samsung Health 读取您勾选的健康指标；\n" +
-                                "2. 将读取到的数据写入本机 Android Health Connect，方便 Muse 或其他本地健康应用读取；\n" +
-                                "3. 不联网、不上传任何数据到外部服务器、不收集任何分析日志。",
+                            text = "이 앱은 기기 안에서만 동작하는 개인용 건강 데이터 연결 도구입니다.\n\n" +
+                                "1. 직접 '동기화'를 누를 때만 이 휴대폰의 삼성 헬스에서 선택한 항목을 읽습니다.\n" +
+                                "2. 읽은 데이터를 이 휴대폰의 Health Connect에 써서 Muse 등 다른 건강 앱이 읽을 수 있게 합니다.\n" +
+                                "3. 인터넷에 연결하지 않고, 외부 서버로 데이터를 보내지 않으며, 분석 로그를 수집하지 않습니다.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { finish() }) {
-                            Text("知道了")
+                            Text("확인")
                         }
                     }
                 }

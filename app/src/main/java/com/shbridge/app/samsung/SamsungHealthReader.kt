@@ -528,7 +528,7 @@ class SamsungHealthReader(private val context: Context) {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                onWarning("读取睡眠关联血氧失败，仅同步独立血氧记录: ${t.message ?: t::class.java.simpleName}")
+                onWarning("수면 연계 혈중 산소 읽기 실패, 개별 혈중 산소 기록만 동기화: ${t.message ?: t::class.java.simpleName}")
             }
         }
 
@@ -637,7 +637,7 @@ class SamsungHealthReader(private val context: Context) {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                onWarning("读取睡眠关联皮肤温度失败，仅同步独立皮肤温度记录: ${t.message ?: t::class.java.simpleName}")
+                onWarning("수면 연계 피부 온도 읽기 실패, 개별 피부 온도 기록만 동기화: ${t.message ?: t::class.java.simpleName}")
             }
         }
 

@@ -56,7 +56,7 @@ object HealthConnectMapper {
             } catch (t: Throwable) {
                 failures++
                 if (failures <= MAX_WARNINGS_PER_CATEGORY) {
-                    onWarning?.invoke("[$label] 跳过异常记录: ${t.message ?: t::class.java.simpleName}")
+                    onWarning?.invoke("[$label] 비정상 기록 건너뜀: ${t.message ?: t::class.java.simpleName}")
                 }
                 null
             }
@@ -64,10 +64,10 @@ object HealthConnectMapper {
 
         fun reportOverflow() {
             if (failures > MAX_WARNINGS_PER_CATEGORY) {
-                onWarning?.invoke("[$label] 另有 ${failures - MAX_WARNINGS_PER_CATEGORY} 条异常记录被跳过")
+                onWarning?.invoke("[$label] 그 밖에 비정상 기록 ${failures - MAX_WARNINGS_PER_CATEGORY}건을 건너뜀")
             }
             if (warnings > MAX_WARNINGS_PER_CATEGORY) {
-                onWarning?.invoke("[$label] 另有 ${warnings - MAX_WARNINGS_PER_CATEGORY} 条校验警告未逐条显示")
+                onWarning?.invoke("[$label] 그 밖에 검사 경고 ${warnings - MAX_WARNINGS_PER_CATEGORY}건은 표시 생략")
             }
         }
     }
@@ -82,7 +82,7 @@ object HealthConnectMapper {
         return if (skewSeconds <= MAX_CLOCK_SKEW_SECONDS) {
             now
         } else {
-            tracker.warn("跳过未来时间戳记录 ($time > $now)")
+            tracker.warn("미래 시각 기록 건너뜀 ($time > $now)")
             null
         }
     }
@@ -98,7 +98,7 @@ object HealthConnectMapper {
             if (skewSeconds <= MAX_CLOCK_SKEW_SECONDS) {
                 now.minusMillis(2L)
             } else {
-                tracker.warn("跳过未来时间段记录 ($start -> $end)")
+                tracker.warn("미래 구간 기록 건너뜀 ($start -> $end)")
                 return null
             }
         } else {
@@ -119,7 +119,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<StepsRecord> {
-        val tracker = RecordBuildTracker("步数", onWarning)
+        val tracker = RecordBuildTracker("걸음 수", onWarning)
         return items.mapNotNull { item ->
             if (item.count !in 1L..1_000_000L) return@mapNotNull null
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -144,7 +144,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<Record> {
-        val tracker = RecordBuildTracker("活动汇总", onWarning)
+        val tracker = RecordBuildTracker("활동 요약", onWarning)
         val out = mutableListOf<Record>()
         items.forEach { item ->
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -197,7 +197,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<HeartRateRecord> {
-        val tracker = RecordBuildTracker("心率", onWarning)
+        val tracker = RecordBuildTracker("심박수", onWarning)
         return items.mapNotNull { item ->
             if (item.samples.isEmpty()) return@mapNotNull null
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -232,7 +232,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<RestingHeartRateRecord> {
-        val tracker = RecordBuildTracker("静息心率推算", onWarning)
+        val tracker = RecordBuildTracker("안정 시 심박수 추정", onWarning)
         return items.mapNotNull { item ->
             if (item.bpm !in 20L..200L) return@mapNotNull null
             val ts = sanitizeInstant(item.time, now, tracker) ?: return@mapNotNull null
@@ -254,7 +254,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<SleepSessionRecord> {
-        val tracker = RecordBuildTracker("睡眠", onWarning)
+        val tracker = RecordBuildTracker("수면", onWarning)
         return items.mapNotNull { item ->
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
                 ?: return@mapNotNull null
@@ -309,7 +309,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<OxygenSaturationRecord> {
-        val tracker = RecordBuildTracker("血氧", onWarning)
+        val tracker = RecordBuildTracker("혈중 산소", onWarning)
         return items.mapNotNull { item ->
             if (!item.percentage.isFinite() || item.percentage !in 0.0..100.0) return@mapNotNull null
             val ts = sanitizeInstant(item.time, now, tracker) ?: return@mapNotNull null
@@ -331,7 +331,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<SkinTemperatureRecord> {
-        val tracker = RecordBuildTracker("皮肤温度", onWarning)
+        val tracker = RecordBuildTracker("피부 온도", onWarning)
         return items.mapNotNull { item ->
             val validSamples = item.samples.filter {
                 it.tempCelsius.isFinite() && it.tempCelsius in 15.0..45.0
@@ -391,7 +391,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<BodyTemperatureRecord> {
-        val tracker = RecordBuildTracker("体温", onWarning)
+        val tracker = RecordBuildTracker("체온", onWarning)
         return items.mapNotNull { item ->
             if (!item.tempCelsius.isFinite() || item.tempCelsius !in 0.0..100.0) return@mapNotNull null
             val ts = sanitizeInstant(item.time, now, tracker) ?: return@mapNotNull null
@@ -413,7 +413,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<Record> {
-        val tracker = RecordBuildTracker("身体成分", onWarning)
+        val tracker = RecordBuildTracker("체성분", onWarning)
         val out = mutableListOf<Record>()
         items.forEach { item ->
             val ts = sanitizeInstant(item.time, now, tracker) ?: return@forEach
@@ -495,7 +495,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<BloodPressureRecord> {
-        val tracker = RecordBuildTracker("血压", onWarning)
+        val tracker = RecordBuildTracker("혈압", onWarning)
         return items.mapNotNull { item ->
             if (!item.systolicMmHg.isFinite() || !item.diastolicMmHg.isFinite()) return@mapNotNull null
             if (item.systolicMmHg !in 20.0..300.0 || item.diastolicMmHg !in 10.0..200.0) return@mapNotNull null
@@ -519,7 +519,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<BloodGlucoseRecord> {
-        val tracker = RecordBuildTracker("血糖", onWarning)
+        val tracker = RecordBuildTracker("혈당", onWarning)
         return items.mapNotNull { item ->
             if (!item.levelMmolPerL.isFinite() || item.levelMmolPerL !in 0.0..50.0) return@mapNotNull null
             val ts = sanitizeInstant(item.time, now, tracker) ?: return@mapNotNull null
@@ -544,7 +544,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<FloorsClimbedRecord> {
-        val tracker = RecordBuildTracker("爬楼", onWarning)
+        val tracker = RecordBuildTracker("오른 층수", onWarning)
         return items.mapNotNull { item ->
             if (!item.floors.isFinite() || item.floors !in 0.001..1_000_000.0) return@mapNotNull null
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -576,7 +576,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<Record> {
-        val tracker = RecordBuildTracker("运动", onWarning)
+        val tracker = RecordBuildTracker("운동", onWarning)
         val out = mutableListOf<Record>()
         items.forEach { item ->
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -626,7 +626,7 @@ object HealthConnectMapper {
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (t: Throwable) {
-                        tracker.warn("运动 ${item.id} 的 GPS 路线校验失败，已保留运动记录本身: ${t.message}")
+                        tracker.warn("운동 ${item.id}의 GPS 경로 검사 실패, 운동 기록은 유지함: ${t.message}")
                         null
                     }
                 } else {
@@ -769,7 +769,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<HydrationRecord> {
-        val tracker = RecordBuildTracker("饮水", onWarning)
+        val tracker = RecordBuildTracker("물 섭취", onWarning)
         return items.mapNotNull { item ->
             if (!item.amountMl.isFinite() || item.amountMl !in 0.1..100_000.0) return@mapNotNull null
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
@@ -794,7 +794,7 @@ object HealthConnectMapper {
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
     ): List<NutritionRecord> {
-        val tracker = RecordBuildTracker("饮食营养", onWarning)
+        val tracker = RecordBuildTracker("식사·영양", onWarning)
         return items.mapNotNull { item ->
             val (sTime, eTime) = sanitizeInterval(item.startTime, item.endTime, now, tracker)
                 ?: return@mapNotNull null
