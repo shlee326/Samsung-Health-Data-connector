@@ -951,6 +951,7 @@ class SamsungHealthReader(private val context: Context) {
 
                     val speedSamples = mutableListOf<BridgeSpeedSample>()
                     val powerSamples = mutableListOf<BridgePowerSample>()
+                    val heartRateSamples = mutableListOf<BridgeHeartRateSample>()
                     session.log.orEmpty().forEach { logEntry ->
                         val ts = logEntry.timestamp
                         if (!ts.isBefore(sStart) && !ts.isAfter(sEnd)) {
@@ -959,6 +960,9 @@ class SamsungHealthReader(private val context: Context) {
                             }
                             logEntry.power?.toDouble()?.takeIf { it.isFinite() && it in 0.0..5000.0 }?.let { watts ->
                                 powerSamples.add(BridgePowerSample(ts, watts))
+                            }
+                            logEntry.heartRate?.takeIf { it.isFinite() }?.toLong()?.takeIf { it in 20L..300L }?.let { bpm ->
+                                heartRateSamples.add(BridgeHeartRateSample(time = ts, bpm = bpm))
                             }
                         }
                     }
@@ -977,7 +981,8 @@ class SamsungHealthReader(private val context: Context) {
                             altitudeGainMeters = altGain,
                             route = route,
                             speedSamples = speedSamples.sortedBy { it.timestamp },
-                            powerSamples = powerSamples.sortedBy { it.timestamp }
+                            powerSamples = powerSamples.sortedBy { it.timestamp },
+                            heartRateSamples = heartRateSamples.sortedBy { it.time }
                         )
                     )
                 }

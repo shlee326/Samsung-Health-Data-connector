@@ -475,6 +475,7 @@ class BridgeSyncManager(
                 val canElev = hasHcPerm(ElevationGainedRecord::class)
                 val canSpeed = hasHcPerm(SpeedRecord::class)
                 val canPower = hasHcPerm(PowerRecord::class)
+                val canHeartRate = hasHcPerm(HeartRateRecord::class)
                 val mapped = HealthConnectMapper.mapExercises(
                     items = raw,
                     includeRoute = canRoute,
@@ -484,11 +485,13 @@ class BridgeSyncManager(
                     includeElevation = canElev,
                     includeSpeed = canSpeed,
                     includePower = canPower,
+                    includeHeartRate = canHeartRate,
                     now = nowInstant,
                     clientRecordVersion = syncVersion,
                     onWarning = warnLog
                 )
                 val routeCount = raw.count { it.route.isNotEmpty() }
+                val hrSampleCount = if (canHeartRate) raw.sumOf { it.heartRateSamples.size } else 0
                 val written = hcWriter.insertRecordsChunked(mapped, warnLog)
                 val dedupNote = if ((canCal && activitySummarySyncedCal) || (canDist && activitySummarySyncedDist)) {
                     " (칼로리/거리는 일상 활동 항목에 포함되어 중복 방지를 위해 건너뜀)"
@@ -497,7 +500,7 @@ class BridgeSyncManager(
                 }
                 onLog(
                     LogLevel.SUCCESS,
-                    "[운동] ${raw.size}회 읽음 (GPS 경로 ${routeCount}회 포함), ${written}건 씀$dedupNote"
+                    "[운동] ${raw.size}회 읽음 (운동 중 심박 ${hrSampleCount}개, GPS 경로 ${routeCount}회 포함), ${written}건 씀$dedupNote"
                 )
                 return success(category, raw.size, written)
             }

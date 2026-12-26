@@ -572,6 +572,7 @@ object HealthConnectMapper {
         includeElevation: Boolean,
         includeSpeed: Boolean,
         includePower: Boolean,
+        includeHeartRate: Boolean = false,
         now: Instant = Instant.now(),
         clientRecordVersion: Long = now.toEpochMilli().coerceAtLeast(2L),
         onWarning: ((String) -> Unit)? = null
@@ -703,6 +704,31 @@ object HealthConnectMapper {
                             endTime = eTime,
                             endZoneOffset = item.zoneOffset,
                             metadata = meta("${item.id}_elev", clientRecordVersion, Device.TYPE_WATCH)
+                        )
+                    }?.let { out.add(it) }
+                }
+            }
+
+            if (includeHeartRate && item.heartRateSamples.isNotEmpty()) {
+                val samples = item.heartRateSamples
+                    .filter { it.bpm in 1L..300L }
+                    .map { s ->
+                        HeartRateRecord.Sample(
+                            time = clampInstant(s.time, sTime, eTime),
+                            beatsPerMinute = s.bpm
+                        )
+                    }
+                    .sortedBy { it.time }
+                    .distinctBy { it.time.toEpochMilli() }
+                if (samples.isNotEmpty()) {
+                    tracker.build {
+                        HeartRateRecord(
+                            startTime = sTime,
+                            startZoneOffset = item.zoneOffset,
+                            endTime = eTime,
+                            endZoneOffset = item.zoneOffset,
+                            samples = samples,
+                            metadata = meta("${item.id}_hr", clientRecordVersion, Device.TYPE_WATCH)
                         )
                     }?.let { out.add(it) }
                 }

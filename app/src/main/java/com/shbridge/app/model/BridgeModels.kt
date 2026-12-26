@@ -72,8 +72,8 @@ enum class MetricCategory(
         nativeSyncOftenMissing = true
     ),
     EXERCISE(
-        title = "운동 기록·GPS 경로·상세 지표",
-        subtitle = "EXERCISE + Route + VO2Max/고도/속도/파워 → ExerciseSession 등",
+        title = "운동 기록·운동 중 심박·상세 지표",
+        subtitle = "EXERCISE + 심박 + Route + VO2Max/고도/속도/파워 → ExerciseSession 등",
         nativeSyncOftenMissing = true
     ),
     WATER_INTAKE(
@@ -282,7 +282,8 @@ data class BridgeExerciseSession(
     val altitudeGainMeters: Double? = null,
     val route: List<BridgeExerciseLocation> = emptyList(),
     val speedSamples: List<BridgeSpeedSample> = emptyList(),
-    val powerSamples: List<BridgePowerSample> = emptyList()
+    val powerSamples: List<BridgePowerSample> = emptyList(),
+    val heartRateSamples: List<BridgeHeartRateSample> = emptyList()
 )
 
 data class BridgeWaterIntake(
